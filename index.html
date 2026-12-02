@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Music Moose - Advanced MIDI Generator</title>
     
-    <script src="https://cdn.jsdelivr.net/npm/tone@14.7.58"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@magenta/music@1.23.1/es6/core.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/focus-visible@5"></script>
-    <script src="https://cdn.jsdelivr.net/npm/html-midi-player@1.5.0"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/tone@14.7.58"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@magenta/music@1.23.1/es6/core.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/focus-visible@5"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/html-midi-player@1.5.0"></script>
     
     <style>
         :root {
@@ -206,7 +206,7 @@
             <p>画面で絵を描くようにマウスを動かして、あなただけのメロディを生成しましょう。マウスを離すとMIDIファイルが作成されます。</p>
         </header>
 
-        <div id="status">Ready: Canvasをドラッグして描画を開始</div>
+        <div id="status">音楽ライブラリを読み込み中…</div>
 
         <div class="canvas-area">
             <canvas id="xy-pad" width="600" height="400"></canvas>
@@ -316,6 +316,16 @@
             recordedEvents.push(notes);
         }
 
+        function setMidiBlob(blob) {
+            const previousUrl = downloadBtn.getAttribute('href');
+            const url = blob ? URL.createObjectURL(blob) : null;
+            player.src = url;
+            if (url) downloadBtn.href = url;
+            else downloadBtn.removeAttribute('href');
+            downloadBtn.style.display = url ? 'flex' : 'none';
+            if (previousUrl) URL.revokeObjectURL(previousUrl);
+        }
+
         function generateMIDI() {
             if (recordedEvents.length === 0) return;
 
@@ -331,20 +341,7 @@
             });
 
             const write = new MidiWriter.Writer(track);
-            const base64Midi = write.base64();
-            
-            const byteCharacters = atob(base64Midi);
-            const byteNumbers = new Array(byteCharacters.length);
-            for (let i = 0; i < byteCharacters.length; i++) {
-                byteNumbers[i] = byteCharacters.charCodeAt(i);
-            }
-            const byteArray = new Uint8Array(byteNumbers);
-            const blob = new Blob([byteArray], {type: 'audio/midi'});
-            const blobUrl = URL.createObjectURL(blob);
-
-            player.src = blobUrl;
-            downloadBtn.href = blobUrl;
-            downloadBtn.style.display = 'flex';
+            setMidiBlob(new Blob([write.buildFile()], { type: 'audio/midi' }));
 
             player.addEventListener('load', () => {
                 statusEl.innerText = "✅ Generated! Press Play to listen.";
@@ -396,8 +393,7 @@
         function clearCanvas() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             recordedEvents = [];
-            downloadBtn.style.display = 'none';
-            player.src = null;
+            setMidiBlob(null);
             statusEl.innerText = "Ready: Canvasをドラッグして描画を開始";
         }
 
@@ -418,6 +414,8 @@
 
         // Init
         updateScale();
+        bpmDisplay.innerText = bpmSlider.value;
+        statusEl.innerText = "Ready: Canvasをドラッグして描画を開始";
     </script>
 </body>
 </html>
